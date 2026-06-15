@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CommitmentsAssistant.App/CommitmentsAssistant.App.csproj" />
+    <Project Path="src/CommitmentsAssistant.Classification/CommitmentsAssistant.Classification.csproj" />
+    <Project Path="src/CommitmentsAssistant.Domain/CommitmentsAssistant.Domain.csproj" />
+    <Project Path="src/CommitmentsAssistant.Graph/CommitmentsAssistant.Graph.csproj" />
+    <Project Path="src/CommitmentsAssistant.Notifications/CommitmentsAssistant.Notifications.csproj" />
+    <Project Path="src/CommitmentsAssistant.Obsidian/CommitmentsAssistant.Obsidian.csproj" />
+    <Project Path="src/CommitmentsAssistant.Persistence/CommitmentsAssistant.Persistence.csproj" />
+    <Project Path="src/CommitmentsAssistant.Worker/CommitmentsAssistant.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CommitmentsAssistant.Tests/CommitmentsAssistant.Tests.csproj" />
+  </Folder>
+</Solution>

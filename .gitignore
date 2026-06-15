@@ -1,0 +1,33 @@
+## .NET / build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+artifacts/
+publish/
+
+## Test results
+[Tt]est[Rr]esults/
+*.trx
+
+## Local data and secrets (never commit operational state)
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.env
+.env
+# Local runtime config written to %LOCALAPPDATA%; ignore stray copies in the repo
+/config.json
+# MSAL token cache / backups if ever produced alongside the repo
+tokencache/
+backups/
+
+## Local agent / tooling state
+.claude/
+.claude
+
+## OS
+Thumbs.db
+.DS_Store

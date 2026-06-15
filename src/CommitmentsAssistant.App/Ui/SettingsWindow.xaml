@@ -1,0 +1,137 @@
+<Window x:Class="CommitmentsAssistant.App.Ui.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Commitments Assistant — Settings"
+        Width="680" Height="640"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13">
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <Border DockPanel.Dock="Bottom" Padding="0,8,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="#555"/>
+                <Button x:Name="SaveButton" Content="Save" Width="90" Height="30" Click="OnSave"/>
+                <Button x:Name="CloseButton" Content="Close" Width="90" Height="30" Margin="8,0,0,0" Click="OnClose"/>
+            </StackPanel>
+        </Border>
+
+        <TabControl>
+            <TabItem Header="Microsoft 365">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <TextBlock Text="Delegated Microsoft Graph access (single signed-in user). See README for Entra app registration." TextWrapping="Wrap" Foreground="#555" Margin="0,0,0,10"/>
+                        <Label Content="Tenant ID"/>
+                        <TextBox Text="{Binding Graph.TenantId, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="Client ID (Application ID)"/>
+                        <TextBox Text="{Binding Graph.ClientId, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="Poll interval (minutes)"/>
+                        <TextBox Text="{Binding Graph.PollIntervalMinutes}"/>
+                        <Label Content="Initial lookback (days)"/>
+                        <TextBox Text="{Binding Graph.InitialLookbackDays}"/>
+                        <CheckBox Content="Include Outlook (Inbox + Sent)" IsChecked="{Binding Graph.IncludeOutlook}" Margin="0,8,0,0"/>
+                        <CheckBox Content="Include Teams chats (1:1 and group)" IsChecked="{Binding Graph.IncludeTeamsChats}" Margin="0,4,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="SignInButton" Content="Sign in / Reauthenticate" Width="200" Height="30" Click="OnSignIn"/>
+                            <TextBlock x:Name="AuthStatusText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#555"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Label Content="Allowed Teams channels (teamId|channelId|name, one per line)"/>
+                            <Button Content="Discover my channels" Width="160" Height="26" Margin="12,0,0,0" Click="OnDiscoverChannels"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ChannelsStatus" Foreground="#666" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ChannelsBox" AcceptsReturn="True" Height="80" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Obsidian">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <Label Content="Vault path"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="500" Text="{Binding Obsidian.VaultPath, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Content="Browse…" Width="80" Margin="8,0,0,0" Click="OnBrowseVault"/>
+                        </StackPanel>
+                        <Label Content="Daily notes folder"/>
+                        <TextBox Text="{Binding Obsidian.DailyNotesFolder}"/>
+                        <Label Content="Daily note format"/>
+                        <TextBox Text="{Binding Obsidian.DailyNoteFormat}"/>
+                        <Label Content="AI Commitments Inbox note path"/>
+                        <TextBox Text="{Binding Obsidian.InboxNotePath}"/>
+                        <Label Content="Now note path"/>
+                        <TextBox Text="{Binding Obsidian.NowNotePath}"/>
+                        <Label Content="Next Up note path"/>
+                        <TextBox Text="{Binding Obsidian.NextUpNotePath}"/>
+                        <Label Content="Files / folders to index (one per line)"/>
+                        <TextBox x:Name="IndexBox" AcceptsReturn="True" Height="100" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="LM Studio">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <Label Content="Base URL (OpenAI-compatible)"/>
+                        <TextBox Text="{Binding LmStudio.BaseUrl, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Label Content="Selected model"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="ModelCombo" Width="380" IsEditable="False"/>
+                            <Button Content="Refresh" Width="80" Margin="8,0,0,0" Click="OnRefreshModels"/>
+                            <Button Content="Test model" Width="90" Margin="8,0,0,0" Click="OnTestModel"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ModelStatusText" Margin="0,8,0,0" Foreground="#555" TextWrapping="Wrap"/>
+                        <Label Content="Timeout (seconds)" Margin="0,8,0,0"/>
+                        <TextBox Text="{Binding LmStudio.TimeoutSeconds}"/>
+                        <CheckBox Content="Allow non-loopback endpoint (NOT recommended)"
+                                  IsChecked="{Binding LmStudio.AllowNonLoopbackEndpoint}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Processing">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <Label Content="Urgent confidence threshold"/>
+                        <TextBox Text="{Binding Processing.UrgentConfidenceThreshold}"/>
+                        <Label Content="Automatic daily-note threshold"/>
+                        <TextBox Text="{Binding Processing.AutomaticDailyNoteThreshold}"/>
+                        <Label Content="Automatic Now/Soon threshold"/>
+                        <TextBox Text="{Binding Processing.AutomaticNowSoonThreshold}"/>
+                        <Label Content="Conversation settling (minutes)"/>
+                        <TextBox Text="{Binding Processing.ConversationSettlingMinutes}"/>
+                        <Label Content="Candidate retention (days)"/>
+                        <TextBox Text="{Binding Processing.CandidateRetentionDays}"/>
+                        <Label Content="Raw message retention (days)"/>
+                        <TextBox Text="{Binding Processing.RawMessageRetentionDays}"/>
+                        <Label Content="Notification throttle (minutes)"/>
+                        <TextBox Text="{Binding Processing.NotificationThrottleMinutes}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Stale requests">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <Label Content="Direct chat (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.DirectChatHours}"/>
+                        <Label Content="Group chat (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.GroupChatHours}"/>
+                        <Label Content="Channel mention (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.ChannelMentionHours}"/>
+                        <Label Content="Direct email (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.DirectEmailHours}"/>
+                        <Label Content="Sent commitment (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.SentCommitmentHours}"/>
+                        <Label Content="Priority contact (hours)"/>
+                        <TextBox Text="{Binding StaleRequests.PriorityContactHours}"/>
+                        <Label Content="Priority contacts (email or Entra user id, one per line)"/>
+                        <TextBox x:Name="PriorityBox" AcceptsReturn="True" Height="100" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

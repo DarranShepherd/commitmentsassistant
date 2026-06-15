@@ -1,0 +1,55 @@
+{
+  "Graph": {
+    "TenantId": "00000000-0000-0000-0000-000000000000",
+    "ClientId": "11111111-1111-1111-1111-111111111111",
+    "IncludedTeamsChannels": [],
+    "PollIntervalMinutes": 30,
+    "InitialLookbackDays": 14,
+    "IncludeOutlook": true,
+    "IncludeTeamsChats": true
+  },
+  "Obsidian": {
+    "VaultPath": "C:\\Users\\you\\ObsidianVault",
+    "DailyNotesFolder": "Work/Daily Notes",
+    "DailyNoteFormat": "yyyy-MM-dd.md",
+    "InboxNotePath": "Work/AI Commitments Inbox.md",
+    "NowNotePath": "Work/Now.md",
+    "NextUpNotePath": "Work/Next Up.md",
+    "FilesToIndex": [
+      "Work/Daily Notes",
+      "Work/Now.md",
+      "Work/Next Up.md",
+      "Work/Backlog.md"
+    ],
+    "BackupRetentionCount": 10,
+    "DailyNoteIndexDays": 30
+  },
+  "LmStudio": {
+    "BaseUrl": "http://localhost:1234/v1",
+    "SelectedModel": "",
+    "TimeoutSeconds": 120,
+    "AllowNonLoopbackEndpoint": false
+  },
+  "Processing": {
+    "UrgentConfidenceThreshold": 0.9,
+    "AutomaticDailyNoteThreshold": 0.9,
+    "AutomaticNowSoonThreshold": 0.92,
+    "CandidateRetentionDays": 90,
+    "RawMessageRetentionDays": 30,
+    "ConversationSettlingMinutes": 30,
+    "NotificationThrottleMinutes": 5
+  },
+  "StaleRequests": {
+    "DirectChatHours": 24,
+    "GroupChatHours": 48,
+    "ChannelMentionHours": 48,
+    "DirectEmailHours": 24,
+    "SentCommitmentHours": 72,
+    "PriorityContactHours": 8,
+    "PriorityContacts": [
+      "director@example.com"
+    ]
+  },
+  "SetupCompleted": false,
+  "ScanningEnabled": true
+}
