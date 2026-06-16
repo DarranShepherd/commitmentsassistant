@@ -88,7 +88,8 @@ public sealed class LmStudioClient : ILmStudioClient
         IReadOnlyList<ChatMessage> messages,
         bool requireJson,
         string? jsonSchema,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? maxTokens = null)
     {
         var baseUri = ResolveBaseUri(out var error);
         if (baseUri is null)
@@ -98,7 +99,7 @@ public sealed class LmStudioClient : ILmStudioClient
         {
             Model = model,
             Temperature = 0.1,
-            MaxTokens = 900,
+            MaxTokens = maxTokens is > 0 ? maxTokens.Value : 900,
             Messages = messages.Select(m => new ChatRequestMessage { Role = m.Role, Content = m.Content }).ToList(),
             ResponseFormat = BuildResponseFormat(requireJson, jsonSchema)
         };

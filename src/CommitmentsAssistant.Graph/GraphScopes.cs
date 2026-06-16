@@ -13,6 +13,12 @@ public static class GraphScopes
         "Chat.Read",
         "ChannelMessage.Read.All",
         "Team.ReadBasic.All",
-        "Channel.ReadBasic.All"
+        "Channel.ReadBasic.All",
+        // Finished-meeting review: read the calendar to find meetings, resolve the online
+        // meeting, and read its transcript. Delegated transcript access is available to users
+        // on the meeting's calendar invite; entitlement gaps surface as per-meeting 403s.
+        "Calendars.Read",
+        "OnlineMeetings.Read",
+        "OnlineMeetingTranscript.Read.All"
     };
 }

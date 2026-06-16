@@ -12,7 +12,12 @@ internal static class CommunicationMapping
 
     public static string SourceMetadataId(CommunicationSource source, string externalId)
     {
-        var prefix = source is CommunicationSource.OutlookInbox or CommunicationSource.OutlookSent ? "outlook" : "teams";
+        var prefix = source switch
+        {
+            CommunicationSource.OutlookInbox or CommunicationSource.OutlookSent => "outlook",
+            CommunicationSource.TeamsMeetingTranscript => "meeting",
+            _ => "teams"
+        };
         return $"{prefix}:{externalId}";
     }
 

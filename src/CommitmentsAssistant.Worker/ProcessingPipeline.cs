@@ -27,6 +27,12 @@ public sealed class ProcessingPipeline : IScanPipeline
     private readonly IObsidianVaultReader? _vaultReader;
     private readonly IObsidianVaultWriter? _vaultWriter;
     private readonly INotificationGate? _notifications;
+    private readonly IMeetingReviewService? _meetings;
+    private readonly IMeetingDistiller? _distiller;
+
+    // Max candidates classified per scan. Sized so a backlog drains in a few scans at the
+    // local model's throughput (~3–4s/call) without a single scan running unreasonably long.
+    private const int MaxClassificationsPerScan = 100;
 
     private readonly CandidateDetector _detector = new();
     private readonly ConversationResolver _resolver = new();
@@ -43,7 +49,9 @@ public sealed class ProcessingPipeline : IScanPipeline
         ICommitmentClassifier? classifier = null,
         IObsidianVaultReader? vaultReader = null,
         IObsidianVaultWriter? vaultWriter = null,
-        INotificationGate? notifications = null)
+        INotificationGate? notifications = null,
+        IMeetingReviewService? meetings = null,
+        IMeetingDistiller? distiller = null)
     {
         _db = db;
         _config = config;
@@ -54,6 +62,8 @@ public sealed class ProcessingPipeline : IScanPipeline
         _vaultReader = vaultReader;
         _vaultWriter = vaultWriter;
         _notifications = notifications;
+        _meetings = meetings;
+        _distiller = distiller;
     }
 
     public async Task<ScanSummary> RunAsync(ScanKind kind, string correlationId, CancellationToken ct)
@@ -87,6 +97,10 @@ public sealed class ProcessingPipeline : IScanPipeline
 
         // 2. Deterministic detection over newly-seen messages.
         var detected = await DetectAsync(newComms, user, ct);
+
+        // 2b. Finished-meeting review: distil transcripts + meeting chat into candidates that
+        // then flow through the ordinary classification path below.
+        detected += await ProcessMeetingsAsync(user, ct);
 
         // 3. Index vault + apply markdown-based user decisions.
         IReadOnlyList<ObsidianTask> tasks = Array.Empty<ObsidianTask>();
@@ -175,6 +189,83 @@ public sealed class ProcessingPipeline : IScanPipeline
             });
             count++;
         }
+        await db.SaveChangesAsync(ct);
+        return count;
+    }
+
+    // ---------- 2b. Finished-meeting review (Stage 1 → candidates) ----------
+    private async Task<int> ProcessMeetingsAsync(CurrentUser user, CancellationToken ct)
+    {
+        if (_meetings is null || _distiller is null) return 0;
+        if (string.IsNullOrWhiteSpace(_config.Current.LmStudio.SelectedModel)) return 0;
+        if (string.IsNullOrEmpty(user.UserId)) return 0; // not signed in
+
+        IReadOnlyList<MeetingReview> meetings;
+        try { meetings = await _meetings.GetFinishedMeetingsAsync(user, ct); }
+        catch (Exception ex) { _logger.LogWarning("Meeting discovery failed: {Message}", ex.Message); return 0; }
+        if (meetings.Count == 0) return 0;
+
+        var created = 0;
+        foreach (var meeting in meetings)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            IReadOnlyList<MeetingActionItem> actions;
+            try { actions = await _distiller.DistilAsync(meeting, user, ct); }
+            catch (Exception ex)
+            {
+                // Leave the meeting unmarked so a transient model failure is retried next scan.
+                _logger.LogWarning("Meeting distillation failed: {Message}", ex.Message);
+                continue;
+            }
+
+            var seeds = actions.Select(a => MeetingItemFactory.ToSeed(meeting, a, user)).ToList();
+            await PersistNewAsync(seeds.Select(s => s.Item).ToList(), ct);
+            created += await CreateMeetingCandidatesAsync(seeds, ct);
+
+            // Mark processed after a successful distil — even with zero action items — so an
+            // actionless meeting is not redistilled on every scan.
+            try { await _meetings.MarkProcessedAsync(meeting.MeetingId, ct); }
+            catch (Exception ex) { _logger.LogWarning("Marking meeting processed failed: {Message}", ex.Message); }
+        }
+
+        if (created > 0)
+            _logger.LogInformation("Meetings: created {Count} candidate(s) from finished meetings", created);
+        return created;
+    }
+
+    private async Task<int> CreateMeetingCandidatesAsync(IReadOnlyList<MeetingCandidateSeed> seeds, CancellationToken ct)
+    {
+        if (seeds.Count == 0) return 0;
+
+        await using var db = await _db.CreateDbContextAsync(ct);
+        var now = DateTimeOffset.Now;
+        var count = 0;
+
+        foreach (var seed in seeds)
+        {
+            var sourceId = CommunicationMapping.SourceMetadataId(seed.Item);
+            if (await db.Candidates.AnyAsync(c => c.SourceMetadataId == sourceId, ct)) continue;
+
+            db.Candidates.Add(new CandidateRecord
+            {
+                Id = Guid.NewGuid(),
+                SourceMetadataId = sourceId,
+                ConversationId = seed.Item.ConversationId,
+                TriggerExternalId = seed.Item.ExternalId,
+                Source = seed.Item.Source,
+                SenderName = seed.Item.Sender.DisplayName,
+                SourceUrl = seed.Item.SourceUrl?.ToString(),
+                Status = CandidateStatus.Pending,
+                PositiveIndicatorsJson = System.Text.Json.JsonSerializer.Serialize(seed.Hints),
+                UrgencySignal = seed.Urgency,
+                DetectedAt = now,
+                // The meeting has already finished, so there is nothing to settle — classify next pass.
+                SettleUntil = now
+            });
+            count++;
+        }
+
         await db.SaveChangesAsync(ct);
         return count;
     }
@@ -360,7 +451,7 @@ public sealed class ProcessingPipeline : IScanPipeline
             .Where(c => (c.Status == CandidateStatus.Pending || c.Status == CandidateStatus.Failed)
                         && c.SettleUntil != null && c.SettleUntil <= now)
             .OrderBy(c => c.DetectedAt)
-            .Take(25)
+            .Take(MaxClassificationsPerScan)
             .ToListAsync(ct);
 
         if (due.Count == 0) return 0;

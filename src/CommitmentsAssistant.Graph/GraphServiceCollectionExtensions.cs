@@ -23,6 +23,7 @@ public static class GraphServiceCollectionExtensions
         services.AddSingleton<OutlookIngestionService>();
         services.AddSingleton<TeamsIngestionService>();
         services.AddSingleton<IGraphIngestionService, GraphIngestionService>();
+        services.AddSingleton<IMeetingReviewService, MeetingsIngestionService>();
         return services;
     }
 }

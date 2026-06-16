@@ -21,7 +21,9 @@ public static class WorkerServiceCollectionExtensions
             sp.GetService<ICommitmentClassifier>(),
             sp.GetService<IObsidianVaultReader>(),
             sp.GetService<IObsidianVaultWriter>(),
-            sp.GetService<INotificationGate>()));
+            sp.GetService<INotificationGate>(),
+            sp.GetService<IMeetingReviewService>(),
+            sp.GetService<IMeetingDistiller>()));
 
         services.AddSingleton<INotificationGate>(sp => new NotificationGate(
             sp.GetRequiredService<IDbContextFactory<AssistantDbContext>>(),

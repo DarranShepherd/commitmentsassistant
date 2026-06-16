@@ -1,7 +1,8 @@
 # Commitments Assistant
 
-A **local, single-user Windows** application that watches your Microsoft Teams and Outlook
-for possible **requests, commitments, missed replies and urgent actions**, classifies them
+A **local, single-user Windows** application that watches your Microsoft Teams, Outlook and
+**finished Teams meetings** (reviewing the transcript and meeting chat) for possible
+**requests, commitments, missed replies and urgent actions**, classifies them
 with a **locally hosted LLM (LM Studio)**, and reconciles them against the tasks in your
 **Obsidian** vault — surfacing suggestions as Markdown and raising Windows notifications for
 high-confidence urgent items.
@@ -23,6 +24,7 @@ task store.
 ## Contents
 
 - [Purpose](#purpose)
+- [Finished meetings (transcripts + chat)](#finished-meetings-transcripts--chat)
 - [Why WPF (UI technology choice)](#why-wpf-ui-technology-choice)
 - [Architecture](#architecture)
 - [Project structure](#project-structure)
@@ -50,7 +52,9 @@ something before a meeting, you promise to "come back on this", a question goes 
 a thread quietly resolves itself. This app:
 
 1. **Ingests** new messages from Outlook (Inbox + Sent) and Teams (1:1 chats, group chats,
-   and explicitly allow-listed channels including replies), using incremental sync.
+   and explicitly allow-listed channels including replies), using incremental sync, and
+   **reviews finished Teams meetings** (transcript + meeting chat) — see
+   [Finished meetings](#finished-meetings-transcripts--chat).
 2. **Detects candidates deterministically** — recall-favouring phrase/intent rules that
    decide what is worth a closer look (requests, commitments, deadlines, urgency, unanswered
    questions) while filtering out automation, newsletters and calendar noise.
@@ -64,6 +68,34 @@ a thread quietly resolves itself. This app:
 
 The classifier never edits Obsidian or raises notifications — it only returns a structured
 result. Application code decides what to do.
+
+## Finished meetings (transcripts + chat)
+
+Alongside messages, the app reviews **finished Teams meetings** on your calendar and turns
+them into the same kind of suggestions. For each completed meeting it:
+
+1. **Discovers** the meeting via your calendar, resolves the online meeting, and retrieves the
+   **transcript** (when available) and the **meeting chat** — all with **delegated**
+   permissions, as the signed-in user.
+2. **Distils** them with the local model into discrete action items / commitments / requests
+   in a first pass whose only job is to extract candidates. Large transcripts are **chunked**
+   to fit the model's context window and the results are de-duplicated.
+3. Feeds each extracted item through the **same classification → reconciliation → routing →
+   write** pipeline as messages, so meeting actions land in your notes exactly like the rest.
+
+Notes:
+
+- **Delegated-only transcript access.** It works for meetings you are on the invite for, where
+  transcription was enabled. Meetings that refuse access (`403`) or have no transcript are
+  recorded and skipped **without failing the scan**, and are retried while still recent.
+- **Source link.** A meeting item's "Open Source" prefers the SharePoint/Stream **recording**
+  (read from the meeting chat's "recording ready" event) when present; otherwise it falls back
+  to the specific calendar **occurrence** in Outlook, or — for a one-off meeting — opens the
+  meeting in Teams. Recurring occurrences are matched to their own transcript/recording by time.
+- **Meeting chat is owned by this path**, so it is deliberately not double-processed by the
+  ordinary Teams-chat ingestion.
+- Toggle with `IncludeTeamsMeetings`; `MeetingLookbackDays` bounds how far back to look. Each
+  finished meeting is distilled once.
 
 ## Why WPF (UI technology choice)
 
@@ -113,7 +145,8 @@ platform-neutral and unit-tested.
 
 1. **Ingest** from Graph → normalise to `CommunicationItem` (HTML/quote/signature/footer
    stripped) → persist new messages (dedup by external id).
-2. **Detect** candidates deterministically (`CandidateDetector`).
+2. **Detect** candidates deterministically (`CandidateDetector`), and **review finished
+   meetings** — distil each meeting's transcript + chat into candidates (`IMeetingDistiller`).
 3. **Index** the Obsidian vault and **apply Markdown user decisions** (completed / dismissed).
 4. (Morning scans) **Stale-request pass** for possible missed replies.
 5. **Classify** settled candidates (after the conversation settling delay; urgent items skip
@@ -134,10 +167,10 @@ src/
   CommitmentsAssistant.Domain          # records, enums, abstractions, PURE logic
       Detection/   CandidateDetector, ConversationResolver, StaleRequestEvaluator, PhraseSets
       Reconciliation/ ReconciliationMatcher, TitleSimilarity, RoutingPolicy
-      Text/        MessageCleaner (HTML/quote/signature/footer stripping)
+      Text/        MessageCleaner (HTML/quote/signature/footer stripping), TranscriptParser (VTT)
   CommitmentsAssistant.Persistence     # EF Core + SQLite, config store, cursors, activity log
-  CommitmentsAssistant.Graph           # MSAL auth, Graph client, Outlook + Teams ingestion
-  CommitmentsAssistant.Classification  # LM Studio client, classifier, prompt, JSON validation
+  CommitmentsAssistant.Graph           # MSAL auth, Graph client, Outlook + Teams + meeting ingestion
+  CommitmentsAssistant.Classification  # LM Studio client, classifier, meeting distiller, prompts
   CommitmentsAssistant.Obsidian        # task parsing, managed regions, atomic writes
   CommitmentsAssistant.Notifications   # Windows toast notifier (net*-windows)
   CommitmentsAssistant.Worker          # orchestrator, pipeline, notification gate
@@ -194,6 +227,9 @@ Chat.Read
 ChannelMessage.Read.All
 Team.ReadBasic.All
 Channel.ReadBasic.All
+Calendars.Read
+OnlineMeetings.Read
+OnlineMeetingTranscript.Read.All
 offline_access
 ```
 
@@ -201,6 +237,13 @@ offline_access
 token refresh. `ChannelMessage.Read.All` is a delegated scope: it lets the signed-in user
 read channel messages, but **the app only ever reads channels you add to the allow-list** in
 settings — channels outside the list are never queried.
+
+`Calendars.Read`, `OnlineMeetings.Read` and `OnlineMeetingTranscript.Read.All` power the
+[finished-meeting review](#finished-meetings-transcripts--chat) — finding meetings, resolving
+the online meeting, and reading its transcript. They are **delegated** scopes (still read as
+the signed-in user); some require **admin consent**, so grant it in the portal when adding
+them. Transcripts are only retrievable for meetings you are on the invite for; entitlement
+gaps surface as per-meeting `403`s that are recorded and skipped, never fatal.
 
 ## LM Studio setup
 
@@ -386,8 +429,10 @@ parsing, managed-region insertion/replacement, preservation of user-authored Mar
 write behaviour (incl. backups and conflict detection), model JSON validation and malformed
 handling (incl. the repair retry), routing decisions, notification threshold/suppression
 decisions, dismissed-candidate handling, selected-model persistence, handling a missing LM
-Studio server, and a full end-to-end pipeline run against a temp vault. Test fixtures are
-representative and invented — **no real messages**.
+Studio server, WebVTT transcript parsing, meeting distillation (chunking, de-duplication and
+chunk-failure tolerance), the finished-meeting pipeline step (candidate creation and
+once-only processing), and a full end-to-end pipeline run against a temp vault. Test fixtures
+are representative and invented — **no real messages**.
 
 ## Current limitations
 
@@ -396,6 +441,13 @@ representative and invented — **no real messages**.
   or Teams setups; behaviour may vary in other environments.
 - **Outlook seeding** pulls a bounded lookback window then stores a "latest" delta link;
   very large mailboxes page up to a per-run cap. Teams uses per-chat/per-channel watermarks.
+- **Finished-meeting review** depends on delegated transcript entitlement, which varies by
+  tenant/meeting; transcripts can also take a few minutes to appear after a meeting ends.
+  SharePoint **recording** links are read from the meeting chat's recording event — for
+  **channel** meetings (whose recording event lives in the channel, not a meeting chat) the
+  link may not surface yet, in which case the item falls back to the Outlook occurrence. The
+  distiller can over-extract on long transcripts; second-pass classification filters most of
+  it, but expect more meeting candidates than messages.
 - The schema is created via `EnsureCreated()` (no EF migrations yet); changing entities means
   recreating the local DB.
 - Reconciliation implements the deterministic tiers (source id, URL, conversation, title

@@ -27,14 +27,17 @@ public interface ILmStudioClient
     /// POST /v1/chat/completions. Returns the raw assistant content. When
     /// <paramref name="jsonSchema"/> is supplied it is used as a strict structured-output
     /// schema (`response_format: json_schema`); otherwise <paramref name="requireJson"/>
-    /// requests best-effort JSON mode.
+    /// requests best-effort JSON mode. <paramref name="maxTokens"/> overrides the default
+    /// completion-token budget when supplied (the distiller needs a larger budget than the
+    /// per-message classifier).
     /// </summary>
     Task<string> CompleteAsync(
         string model,
         IReadOnlyList<ChatMessage> messages,
         bool requireJson,
         string? jsonSchema,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int? maxTokens = null);
 
     /// <summary>Sends a small structured classification request and reports diagnostics.</summary>
     Task<ModelTestResult> TestModelAsync(string model, CancellationToken cancellationToken);

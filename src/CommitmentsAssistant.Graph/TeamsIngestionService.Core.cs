@@ -58,6 +58,10 @@ public sealed partial class TeamsIngestionService
             if (string.IsNullOrEmpty(chat.Id)) continue;
             ct.ThrowIfCancellationRequested();
 
+            // Meeting chats are owned by the meeting-review pipeline (transcript + chat are
+            // distilled together), so they are deliberately skipped here to avoid double-processing.
+            if (chat.ChatType == GraphModels.ChatType.Meeting) continue;
+
             var source = chat.ChatType == GraphModels.ChatType.OneOnOne
                 ? CommunicationSource.TeamsOneToOneChat
                 : CommunicationSource.TeamsGroupChat;

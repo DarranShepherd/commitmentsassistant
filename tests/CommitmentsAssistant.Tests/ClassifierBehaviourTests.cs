@@ -85,7 +85,7 @@ public class ClassifierBehaviourTests : IDisposable
         public Task<IReadOnlyList<LmStudioModel>> GetModelsAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<LmStudioModel>>(new[] { new LmStudioModel("m", null) });
 
-        public Task<string> CompleteAsync(string model, IReadOnlyList<ChatMessage> messages, bool requireJson, string? jsonSchema, CancellationToken ct)
+        public Task<string> CompleteAsync(string model, IReadOnlyList<ChatMessage> messages, bool requireJson, string? jsonSchema, CancellationToken ct, int? maxTokens = null)
         {
             Calls++;
             return Task.FromResult(_responses.Count > 0 ? _responses.Dequeue() : "");

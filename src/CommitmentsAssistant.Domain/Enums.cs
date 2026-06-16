@@ -6,7 +6,13 @@ public enum CommunicationSource
     OutlookSent,
     TeamsOneToOneChat,
     TeamsGroupChat,
-    TeamsChannel
+    TeamsChannel,
+
+    /// <summary>
+    /// An action item distilled from a finished Teams meeting (its transcript and/or
+    /// meeting chat). Appended last so existing persisted integer values are unchanged.
+    /// </summary>
+    TeamsMeetingTranscript
 }
 
 /// <summary>Classification types returned by the language model.</summary>

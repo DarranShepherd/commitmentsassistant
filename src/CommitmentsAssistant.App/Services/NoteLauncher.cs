@@ -28,16 +28,46 @@ public sealed class NoteLauncher
         var fileName = DailyNotes.FileName(DateOnly.FromDateTime(DateTime.Now), o.DailyNoteFormat);
         var rel = $"{o.DailyNotesFolder}/{fileName}";
         var full = ResolveVaultRelative(rel);
-        if (File.Exists(full)) OpenPath(full);
+        if (File.Exists(full)) OpenNote(full);
         else OpenPath(Path.GetDirectoryName(full) ?? VaultPath ?? "");
     }
 
     public void OpenVaultRelative(string relative)
     {
         var full = ResolveVaultRelative(relative);
-        if (File.Exists(full)) OpenPath(full);
+        if (File.Exists(full)) OpenNote(full);
         else if (Directory.Exists(full)) OpenPath(full);
         else OpenPath(Path.GetDirectoryName(full) ?? VaultPath ?? "");
+    }
+
+    /// <summary>
+    /// Open a markdown note in Obsidian via the obsidian:// URI scheme, so it lands in the vault
+    /// rather than the default .md handler (e.g. VS Code). Falls back to a normal shell-open if
+    /// the note is outside the vault or Obsidian is not registered for the protocol.
+    /// </summary>
+    public void OpenNote(string fullPath)
+    {
+        if (!string.IsNullOrWhiteSpace(fullPath) && File.Exists(fullPath)
+            && fullPath.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && IsInVault(fullPath))
+        {
+            var uri = "obsidian://open?path=" + Uri.EscapeDataString(Path.GetFullPath(fullPath));
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                return;
+            }
+            catch { /* Obsidian not installed / protocol not registered — fall back below */ }
+        }
+        OpenPath(fullPath);
+    }
+
+    private bool IsInVault(string fullPath)
+    {
+        var vault = VaultPath;
+        if (string.IsNullOrWhiteSpace(vault)) return false;
+        var root = Path.GetFullPath(vault).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return Path.GetFullPath(fullPath)
+            .StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     public void OpenPath(string path)
@@ -54,8 +84,22 @@ public sealed class NoteLauncher
     {
         try
         {
-            Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(LaunchTarget(url)) { UseShellExecute = true });
         }
         catch { }
+    }
+
+    /// <summary>
+    /// A Teams meeting JOIN link opens an ended meeting's browser join screen, not its recap.
+    /// Re-route such links through the Teams desktop client (msteams: protocol), which opens the
+    /// finished meeting's chat and Recap tab. Other URLs are launched unchanged so an https
+    /// source link still renders/clicks normally elsewhere (e.g. in Obsidian).
+    /// </summary>
+    internal static string LaunchTarget(Uri url)
+    {
+        if (url.Host.Equals("teams.microsoft.com", StringComparison.OrdinalIgnoreCase)
+            && url.AbsolutePath.StartsWith("/l/meetup-join/", StringComparison.OrdinalIgnoreCase))
+            return "msteams:" + url.PathAndQuery;
+        return url.ToString();
     }
 }

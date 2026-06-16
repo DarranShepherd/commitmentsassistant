@@ -36,6 +36,16 @@ public sealed class GraphConfiguration
 
     /// <summary>Whether to ingest Teams one-to-one and group chats.</summary>
     public bool IncludeTeamsChats { get; set; } = true;
+
+    /// <summary>
+    /// Whether to review finished Teams meetings (transcript + meeting chat). Requires the
+    /// additional delegated scopes (Calendars.Read, OnlineMeetings.Read,
+    /// OnlineMeetingTranscript.Read.All) granted at sign-in.
+    /// </summary>
+    public bool IncludeTeamsMeetings { get; set; } = true;
+
+    /// <summary>How far back (days) to look for finished meetings on the user's calendar.</summary>
+    public int MeetingLookbackDays { get; set; } = 7;
 }
 
 public sealed class TeamsChannelRef
@@ -90,6 +100,15 @@ public sealed class ProcessingConfiguration
     public int CandidateRetentionDays { get; set; } = 90;
     public int RawMessageRetentionDays { get; set; } = 30;
     public int ConversationSettlingMinutes { get; set; } = 30;
+
+    /// <summary>
+    /// Maximum characters of meeting transcript sent to the Stage-1 distiller in one model
+    /// call. Larger transcripts are split into overlapping chunks of roughly this size.
+    /// </summary>
+    public int MeetingTranscriptChunkChars { get; set; } = 12000;
+
+    /// <summary>Max completion tokens the Stage-1 meeting distiller may produce per chunk.</summary>
+    public int MeetingDistillMaxTokens { get; set; } = 1500;
 
     /// <summary>Minimum minutes between any two Windows notifications.</summary>
     public int NotificationThrottleMinutes { get; set; } = 5;

@@ -10,6 +10,7 @@ public static class ClassificationServiceCollectionExtensions
         services.AddHttpClient("lmstudio");
         services.AddSingleton<ILmStudioClient, LmStudioClient>();
         services.AddSingleton<ICommitmentClassifier, LmStudioClassifier>();
+        services.AddSingleton<IMeetingDistiller, LmStudioMeetingDistiller>();
         return services;
     }
 }
