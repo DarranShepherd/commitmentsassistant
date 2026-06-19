@@ -65,11 +65,26 @@ public sealed class CandidateRecord
     [MaxLength(512)] public string? SenderName { get; set; }
     [MaxLength(2048)] public string? SourceUrl { get; set; }
 
+    /// <summary>
+    /// For meeting-sourced candidates: a short verbatim transcript/chat extract and the
+    /// approximate time into the meeting it was said. Surfaced on the rendered item because a
+    /// link to the meeting alone is too ambiguous to identify the action. Null for other sources.
+    /// </summary>
+    [MaxLength(320)] public string? MeetingExtract { get; set; }
+    [MaxLength(32)] public string? MeetingTimestamp { get; set; }
+
     public CandidateStatus Status { get; set; } = CandidateStatus.Pending;
 
     // Deterministic detection evidence.
     public string PositiveIndicatorsJson { get; set; } = "[]";
     public bool UrgencySignal { get; set; }
+
+    /// <summary>
+    /// Short LLM-generated preview shown in the activity list while the candidate settles,
+    /// before full classification produces a <see cref="Title"/>. Null when no model is
+    /// configured or the preview call failed.
+    /// </summary>
+    [MaxLength(200)] public string? PreviewSummary { get; set; }
 
     // Classification (latest).
     public ClassificationType? Classification { get; set; }

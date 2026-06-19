@@ -29,6 +29,7 @@ public sealed class ProcessingPipeline : IScanPipeline
     private readonly INotificationGate? _notifications;
     private readonly IMeetingReviewService? _meetings;
     private readonly IMeetingDistiller? _distiller;
+    private readonly ICandidateSummariser? _summariser;
 
     // Max candidates classified per scan. Sized so a backlog drains in a few scans at the
     // local model's throughput (~3–4s/call) without a single scan running unreasonably long.
@@ -51,7 +52,8 @@ public sealed class ProcessingPipeline : IScanPipeline
         IObsidianVaultWriter? vaultWriter = null,
         INotificationGate? notifications = null,
         IMeetingReviewService? meetings = null,
-        IMeetingDistiller? distiller = null)
+        IMeetingDistiller? distiller = null,
+        ICandidateSummariser? summariser = null)
     {
         _db = db;
         _config = config;
@@ -64,6 +66,7 @@ public sealed class ProcessingPipeline : IScanPipeline
         _notifications = notifications;
         _meetings = meetings;
         _distiller = distiller;
+        _summariser = summariser;
     }
 
     public async Task<ScanSummary> RunAsync(ScanKind kind, string correlationId, CancellationToken ct)
@@ -172,7 +175,7 @@ public sealed class ProcessingPipeline : IScanPipeline
             var existing = await db.Candidates.FirstOrDefaultAsync(c => c.SourceMetadataId == sourceId, ct);
             if (existing is not null) continue; // already a candidate; do not duplicate
 
-            db.Candidates.Add(new CandidateRecord
+            var record = new CandidateRecord
             {
                 Id = Guid.NewGuid(),
                 SourceMetadataId = sourceId,
@@ -186,7 +189,14 @@ public sealed class ProcessingPipeline : IScanPipeline
                 UrgencySignal = detection.UrgencySignal,
                 DetectedAt = DateTimeOffset.Now,
                 SettleUntil = detection.UrgencySignal ? DateTimeOffset.Now : DateTimeOffset.Now.AddMinutes(settlingMinutes)
-            });
+            };
+
+            // Generate a short preview for the list during settling. Urgent items skip settling
+            // and are classified in this same scan, so a preview would be wasted there.
+            if (_summariser is not null && !detection.UrgencySignal)
+                record.PreviewSummary = await _summariser.SummariseAsync(item, user, ct);
+
+            db.Candidates.Add(record);
             count++;
         }
         await db.SaveChangesAsync(ct);
@@ -256,6 +266,8 @@ public sealed class ProcessingPipeline : IScanPipeline
                 Source = seed.Item.Source,
                 SenderName = seed.Item.Sender.DisplayName,
                 SourceUrl = seed.Item.SourceUrl?.ToString(),
+                MeetingExtract = seed.Extract,
+                MeetingTimestamp = seed.Timestamp,
                 Status = CandidateStatus.Pending,
                 PositiveIndicatorsJson = System.Text.Json.JsonSerializer.Serialize(seed.Hints),
                 UrgencySignal = seed.Urgency,
@@ -273,8 +285,16 @@ public sealed class ProcessingPipeline : IScanPipeline
     // ---------- 3. Markdown-driven user decisions ----------
     private async Task ApplyMarkdownDecisionsAsync(IReadOnlyList<ObsidianTask> tasks, CancellationToken ct)
     {
+        // The same source id can appear on more than one task — a commitment written into two
+        // managed notes, moved between funnel notes, or duplicated by the user. Group by source
+        // id (a plain ToDictionary throws on the collision) and keep the task that carries a user
+        // action, so an explicit dismiss/complete anywhere in the vault is still honoured.
         var bySource = tasks.Where(t => !string.IsNullOrEmpty(t.SourceMetadataId))
-            .ToDictionary(t => t.SourceMetadataId!, t => t, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(t => t.SourceMetadataId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(t => t.IsDismissed).ThenByDescending(t => t.IsCompleted).First(),
+                StringComparer.OrdinalIgnoreCase);
         if (bySource.Count == 0) return;
 
         await using var db = await _db.CreateDbContextAsync(ct);
@@ -588,6 +608,20 @@ public sealed class ProcessingPipeline : IScanPipeline
             .ToDictionary(g => g.Key, g => DestinationFor(g.OrderByDescending(x => x.CreatedAt).First().Kind));
 
         var now = DateTimeOffset.Now;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        // The Daily funnel is date-stamped: each scan re-writes its items into *today's* note.
+        // Any candidate previously written to an earlier day's daily note must therefore have
+        // that old note's region rebuilt this scan — open items roll forward into today's note
+        // (re-added below), while dismissed/resolved/relocated ones simply vanish. Either way the
+        // prior day must not keep a stale copy. Capture those dates now, before the loop overwrites
+        // WrittenAt with today's timestamp.
+        var staleDailyDates = candidates
+            .Where(c => c.Destination == Destination.Daily && c.WrittenAt is not null)
+            .Select(c => DateOnly.FromDateTime(c.WrittenAt!.Value.LocalDateTime))
+            .Where(d => d < today)
+            .ToHashSet();
+
         var inboxItems = new List<ManagedItem>();
         var funnel = new Dictionary<Destination, List<ManagedItem>>
         {
@@ -690,6 +724,12 @@ public sealed class ProcessingPipeline : IScanPipeline
             if (res.Written) written += items.Count;
         }
 
+        // Roll-forward cleanup: today's daily note was (re)written above with all live Daily
+        // items; now rebuild each earlier day's daily region so the item is not duplicated across
+        // notes. All live items have rolled into today, so these prior regions empty out.
+        foreach (var date in staleDailyDates)
+            await _vaultWriter.WriteDailyRegionAsync(date, Array.Empty<ManagedItem>(), ct);
+
         await db.SaveChangesAsync(ct);
         return (written, notifications);
     }
@@ -762,6 +802,9 @@ public sealed class ProcessingPipeline : IScanPipeline
         Section = section,
         Title = c.Title ?? "(no title)",
         SourceUrl = Uri.TryCreate(c.SourceUrl, UriKind.Absolute, out var u) ? u : null,
+        Source = c.Source,
+        MeetingExtract = c.MeetingExtract,
+        MeetingTimestamp = c.MeetingTimestamp,
         DetectedAt = c.DetectedAt,
         Confidence = c.Confidence,
         Reason = c.DecisionSummary ?? c.Evidence ?? "",

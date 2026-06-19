@@ -111,7 +111,7 @@ public partial class ActivityWindow : Window
             .OrderByDescending(c => c.DetectedAt)
             .Take(300)
             .Select(c => new CandidateRow(
-                c.Id, c.DetectedAt, c.Title ?? "(unclassified)", c.Destination,
+                c.Id, c.DetectedAt, c.Title ?? c.PreviewSummary ?? "(unclassified)", c.Destination,
                 c.Confidence, c.Status, c.SourceUrl, null,
                 c.DecisionSummary ?? c.Evidence))
             .ToListAsync();

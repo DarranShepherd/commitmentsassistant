@@ -36,29 +36,43 @@ public sealed class ObsidianVaultWriter : IObsidianVaultWriter
 
     public Task<WriteResult> WriteFunnelRegionAsync(Destination destination, IReadOnlyList<ManagedItem> items, CancellationToken cancellationToken)
     {
+        // Daily is date-stamped, so it always targets the current day's note.
+        if (destination == Destination.Daily)
+            return WriteDailyRegionAsync(DateOnly.FromDateTime(DateTime.Today), items, cancellationToken);
+
         var o = _config.Current.Obsidian;
         var relative = destination switch
         {
             Destination.Now => o.NowNotePath,
             Destination.Soon => o.NextUpNotePath,
-            Destination.Daily => DailyNoteRelative(DateOnly.FromDateTime(DateTime.Today)),
             _ => o.InboxNotePath
         };
         var path = ObsidianVaultReader.Resolve(o.VaultPath, relative);
+        return Task.FromResult(WriteFunnelPath(path, items));
+    }
 
+    public Task<WriteResult> WriteDailyRegionAsync(DateOnly date, IReadOnlyList<ManagedItem> items, CancellationToken cancellationToken)
+    {
+        var o = _config.Current.Obsidian;
+        var path = ObsidianVaultReader.Resolve(o.VaultPath, DailyNoteRelative(date));
+        return Task.FromResult(WriteFunnelPath(path, items));
+    }
+
+    private WriteResult WriteFunnelPath(string path, IReadOnlyList<ManagedItem> items)
+    {
         // When there are no items, only clear a region that already exists — never add an
         // empty managed region to a note the app has never written to.
         if (items.Count == 0)
         {
-            if (!File.Exists(path)) return Task.FromResult(WriteResult.Ok);
+            if (!File.Exists(path)) return WriteResult.Ok;
             try
             {
                 if (!File.ReadAllText(path).Contains(Markers.RegionStart))
-                    return Task.FromResult(WriteResult.Ok);
+                    return WriteResult.Ok;
             }
             catch (Exception ex)
             {
-                return Task.FromResult(WriteResult.Fail(ex.Message));
+                return WriteResult.Fail(ex.Message);
             }
         }
 
@@ -66,7 +80,7 @@ public sealed class ObsidianVaultWriter : IObsidianVaultWriter
             .OrderByDescending(i => i.Confidence)
             .Select(ItemRenderer.RenderItem));
         var region = string.IsNullOrWhiteSpace(body) ? "_(no items)_" : body;
-        return Task.FromResult(WriteRegion(path, region, ensureTitle: null));
+        return WriteRegion(path, region, ensureTitle: null);
     }
 
     public async Task<string> EnsureDailyNoteAsync(DateOnly date, CancellationToken cancellationToken)

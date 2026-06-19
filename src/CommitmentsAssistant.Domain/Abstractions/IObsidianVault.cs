@@ -44,6 +44,16 @@ public interface IObsidianVaultWriter
         IReadOnlyList<ManagedItem> items,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Replace the managed region of a specific date's daily note. The Daily funnel is
+    /// date-stamped, so an unfinished item rolls forward into the current day's note while its
+    /// previous day's region is rebuilt (emptied) — keeping a single live copy, never a duplicate.
+    /// </summary>
+    Task<WriteResult> WriteDailyRegionAsync(
+        DateOnly date,
+        IReadOnlyList<ManagedItem> items,
+        CancellationToken cancellationToken);
+
     /// <summary>Ensure the daily note for the given date exists, returning its path.</summary>
     Task<string> EnsureDailyNoteAsync(DateOnly date, CancellationToken cancellationToken);
 }

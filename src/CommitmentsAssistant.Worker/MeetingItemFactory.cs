@@ -6,7 +6,10 @@ using CommitmentsAssistant.Domain.Text;
 namespace CommitmentsAssistant.Worker;
 
 /// <summary>A synthetic meeting communication plus the detection hints for its candidate.</summary>
-internal sealed record MeetingCandidateSeed(CommunicationItem Item, List<string> Hints, bool Urgency);
+/// <param name="Extract">A short verbatim extract shown on the rendered item to disambiguate it.</param>
+/// <param name="Timestamp">Approximate time into the meeting the action was said (mm:ss), or null.</param>
+internal sealed record MeetingCandidateSeed(
+    CommunicationItem Item, List<string> Hints, bool Urgency, string? Extract, string? Timestamp);
 
 /// <summary>
 /// Turns a distilled <see cref="MeetingActionItem"/> into a synthetic
@@ -64,7 +67,25 @@ internal static class MeetingItemFactory
         if (ownerName is not null) hints.Add($"the meeting attributed this action to: {ownerName}");
         if (!string.IsNullOrWhiteSpace(action.Counterparty)) hints.Add($"requested by / waiting on: {action.Counterparty!.Trim()}");
 
-        return new MeetingCandidateSeed(item, hints, Urgency: false);
+        return new MeetingCandidateSeed(item, hints, Urgency: false,
+            Extract: CleanExtract(action.EvidenceQuote), Timestamp: CleanTimestamp(action.ApproxTimestamp));
+    }
+
+    /// <summary>Trims a transcript quote for display and caps it to the stored column length.</summary>
+    private static string? CleanExtract(string? quote)
+    {
+        if (string.IsNullOrWhiteSpace(quote)) return null;
+        var text = quote.Replace('\r', ' ').Replace('\n', ' ').Trim().Trim('"', '\'', '“', '”');
+        if (text.Length == 0) return null;
+        return text.Length <= 300 ? text : text[..300].TrimEnd() + "…";
+    }
+
+    /// <summary>Normalises the model's approximate timestamp (e.g. strips stray brackets/quotes).</summary>
+    private static string? CleanTimestamp(string? stamp)
+    {
+        if (string.IsNullOrWhiteSpace(stamp)) return null;
+        var text = stamp.Trim().Trim('[', ']', '"', '\'', ' ');
+        return text.Length is 0 or > 32 ? null : text;
     }
 
     private static bool NameMatches(string? name, CurrentUser user)

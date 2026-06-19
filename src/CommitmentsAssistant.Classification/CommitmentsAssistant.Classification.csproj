@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Prompts\classifier.v1.md" />
-    <EmbeddedResource Include="Prompts\meeting-distiller.v1.md" />
+    <EmbeddedResource Include="Prompts\meeting-distiller.v2.md" />
   </ItemGroup>
 
   <ItemGroup>

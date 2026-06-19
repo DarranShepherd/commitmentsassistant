@@ -41,6 +41,7 @@ public sealed class DatabaseInitializer : IHostedService
         {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken);
             await db.Database.EnsureCreatedAsync(cancellationToken);
+            await EnsureColumnsAsync(db, cancellationToken);
             _logger.LogInformation("SQLite database ready at {Path}", AppPaths.DatabaseFile);
         }
         catch (Exception ex)
@@ -50,4 +51,48 @@ public sealed class DatabaseInitializer : IHostedService
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// EnsureCreated builds the schema for brand-new databases but never alters an existing one.
+    /// For a single-user app without EF migrations, additively patch in columns introduced after
+    /// a database was first created. Each add is guarded so it is a no-op once present.
+    /// </summary>
+    private async Task EnsureColumnsAsync(AssistantDbContext db, CancellationToken ct)
+    {
+        await AddColumnIfMissingAsync(db, "Candidates", "PreviewSummary", "TEXT NULL", ct);
+    }
+
+    private async Task AddColumnIfMissingAsync(
+        AssistantDbContext db, string table, string column, string definition, CancellationToken ct)
+    {
+        if (await ColumnExistsAsync(db, table, column, ct)) return;
+        await db.Database.ExecuteSqlRawAsync(
+            $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition};", ct);
+        _logger.LogInformation("Added column {Table}.{Column} to existing database", table, column);
+    }
+
+    private static async Task<bool> ColumnExistsAsync(
+        AssistantDbContext db, string table, string column, CancellationToken ct)
+    {
+        var conn = db.Database.GetDbConnection();
+        var wasClosed = conn.State != System.Data.ConnectionState.Open;
+        if (wasClosed) await conn.OpenAsync(ct);
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                // PRAGMA table_info columns: 0=cid, 1=name, 2=type, ...
+                if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+        finally
+        {
+            if (wasClosed) await conn.CloseAsync();
+        }
+    }
 }

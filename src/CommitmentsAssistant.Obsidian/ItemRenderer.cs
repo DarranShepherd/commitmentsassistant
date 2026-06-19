@@ -1,4 +1,5 @@
 using System.Text;
+using CommitmentsAssistant.Domain;
 using CommitmentsAssistant.Domain.Models;
 
 namespace CommitmentsAssistant.Obsidian;
@@ -35,13 +36,32 @@ public static class ItemRenderer
 
     public static string RenderItem(ManagedItem item)
     {
+        // A meeting recording/recap link alone is too ambiguous to identify the action, so meeting
+        // items relabel the link and carry an approximate time + a short transcript extract.
+        var isMeeting = item.Source == CommunicationSource.TeamsMeetingTranscript;
+
         var sb = new StringBuilder();
         var box = item.Completed ? "x" : " ";
         sb.Append("- [").Append(box).Append("] ").Append(item.Title).Append('\n');
         if (item.SourceUrl is not null)
-            sb.Append("  - Source: [Open original message](").Append(item.SourceUrl).Append(")\n");
+        {
+            var label = isMeeting ? "Open meeting recap" : "Open original message";
+            sb.Append("  - Source: [").Append(label).Append("](").Append(item.SourceUrl).Append(')');
+            if (isMeeting && !string.IsNullOrWhiteSpace(item.MeetingTimestamp))
+                sb.Append(" · ~").Append(item.MeetingTimestamp).Append(" in");
+            sb.Append('\n');
+        }
         sb.Append("  - Detected: ").Append(item.DetectedAt.ToString("yyyy-MM-dd HH:mm")).Append('\n');
         sb.Append("  - Confidence: ").Append((int)Math.Round(item.Confidence * 100)).Append("%\n");
+        if (isMeeting && !string.IsNullOrWhiteSpace(item.MeetingExtract))
+        {
+            // When there is no source link to hang it on, fold the time into the extract line.
+            if (item.SourceUrl is null && !string.IsNullOrWhiteSpace(item.MeetingTimestamp))
+                sb.Append("  - From meeting (~").Append(item.MeetingTimestamp).Append(" in): \"");
+            else
+                sb.Append("  - From meeting: \"");
+            sb.Append(OneLine(item.MeetingExtract!)).Append("\"\n");
+        }
         if (!string.IsNullOrWhiteSpace(item.Reason))
             sb.Append("  - Reason: ").Append(OneLine(item.Reason)).Append('\n');
         sb.Append("  ").Append(Markers.SourceComment(item.SourceMetadataId)).Append('\n');

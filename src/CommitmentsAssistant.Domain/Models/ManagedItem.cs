@@ -1,3 +1,5 @@
+using CommitmentsAssistant.Domain;
+
 namespace CommitmentsAssistant.Domain.Models;
 
 /// <summary>Sections of the AI Commitments Inbox managed region.</summary>
@@ -20,6 +22,14 @@ public sealed record ManagedItem
     public required InboxSection Section { get; init; }
     public required string Title { get; init; }
     public Uri? SourceUrl { get; init; }
+
+    /// <summary>The originating source, used to label the source link appropriately.</summary>
+    public CommunicationSource? Source { get; init; }
+
+    /// <summary>For meeting items: a short transcript/chat extract and approximate time, shown to
+    /// disambiguate an item whose source link points only at the meeting. Null otherwise.</summary>
+    public string? MeetingExtract { get; init; }
+    public string? MeetingTimestamp { get; init; }
     public DateTimeOffset DetectedAt { get; init; }
     public double Confidence { get; init; }
     public string Reason { get; init; } = "";

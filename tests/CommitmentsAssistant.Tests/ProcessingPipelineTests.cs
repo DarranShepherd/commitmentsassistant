@@ -80,6 +80,67 @@ public class ProcessingPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task DailyItemRollsForwardIntoTodayAndPriorDayNoteIsCleared()
+    {
+        // Real setups index the daily-notes folder; doing so here recreates the condition that
+        // surfaced the duplicate-key crash — the same item sitting in two daily notes at once.
+        var cfg = _config.Current;
+        cfg.Obsidian.FilesToIndex = new List<string> { "Daily" };
+        _config.Save(cfg);
+
+        const string title = "Review the Northwind tracing after deployment";
+        const string sourceId = "outlook:msg-roll";
+
+        // Simulate the item having been written into *yesterday's* daily note yesterday.
+        var yesterday = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
+        var dailyDir = Path.Combine(_vault, "Daily");
+        Directory.CreateDirectory(dailyDir);
+        var yesterdayPath = Path.Combine(dailyDir, $"{yesterday:yyyy-MM-dd}.md");
+        await File.WriteAllTextAsync(yesterdayPath,
+            $"# {yesterday:yyyy-MM-dd}\n\n" +
+            Markers.RegionStart + "\n" +
+            $"- [ ] {title}\n" +
+            $"  <!-- commitments-assistant:source={sourceId} -->\n" +
+            Markers.RegionEnd + "\n");
+
+        await using (var db = _db.CreateDbContext())
+        {
+            db.Candidates.Add(new CandidateRecord
+            {
+                Id = Guid.NewGuid(),
+                SourceMetadataId = sourceId,
+                ConversationId = "conv-roll",
+                TriggerExternalId = "msg-roll",
+                Source = CommunicationSource.OutlookInbox,
+                Status = CandidateStatus.Written,
+                Classification = ClassificationType.ExplicitCommitment,
+                Title = title,
+                Destination = Destination.Daily,
+                ActionableForUser = true,
+                Confidence = 0.95,
+                Resolved = false,
+                DetectedAt = DateTimeOffset.Now.AddDays(-1),
+                ClassifiedAt = DateTimeOffset.Now.AddDays(-1),
+                WrittenAt = DateTimeOffset.Now.AddDays(-1)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // No new messages this scan — the already-written candidate is simply re-reconciled.
+        var classifier = new FakeClassifier(Destination.Daily, 0.95, ClassificationType.ExplicitCommitment);
+        await BuildPipeline(classifier, new FakeIngestion()).RunAsync(ScanKind.Regular, "roll", CancellationToken.None);
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var todayPath = Path.Combine(dailyDir, $"{today:yyyy-MM-dd}.md");
+
+        // Rolled forward into today's note...
+        Assert.True(File.Exists(todayPath));
+        Assert.Contains(title, await File.ReadAllTextAsync(todayPath));
+        // ...and removed from the prior day's managed region, so it exists in exactly one place.
+        Assert.DoesNotContain(title, await File.ReadAllTextAsync(yesterdayPath));
+    }
+
+    [Fact]
     public async Task LowConfidenceRequestGoesToInbox()
     {
         var ingestion = new FakeIngestion(TestData.Message(

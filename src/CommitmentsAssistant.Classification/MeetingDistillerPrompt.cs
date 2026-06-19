@@ -5,7 +5,7 @@ namespace CommitmentsAssistant.Classification;
 /// <summary>Loads the versioned, embedded Stage-1 meeting-distiller prompt.</summary>
 public static class MeetingDistillerPrompt
 {
-    private const string ResourceName = "CommitmentsAssistant.Classification.Prompts.meeting-distiller.v1.md";
+    private const string ResourceName = "CommitmentsAssistant.Classification.Prompts.meeting-distiller.v2.md";
 
     private static readonly Lazy<string> Cached = new(Load);
 

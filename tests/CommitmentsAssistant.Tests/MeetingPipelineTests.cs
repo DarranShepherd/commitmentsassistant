@@ -66,6 +66,10 @@ public class MeetingPipelineTests : IDisposable
 
         var nowContent = await File.ReadAllTextAsync(Path.Combine(_vault, "Now.md"));
         Assert.Contains("Send the revised figures to Bob", nowContent);
+        // Meeting items relabel the link and carry a disambiguating extract + approximate time.
+        Assert.Contains("[Open meeting recap]", nowContent);
+        Assert.Contains("~00:01:00 in", nowContent);
+        Assert.Contains("From meeting: \"I'll get those over to you\"", nowContent);
         Assert.True(meetings.Processed.Contains("evt-1"), "meeting should be marked processed");
     }
 

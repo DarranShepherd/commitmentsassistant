@@ -99,8 +99,10 @@ public static partial class TranscriptParser
     }
 
     /// <summary>
-    /// Render a transcript (VTT) as compact plain text: one "Speaker: line" per utterance.
-    /// Returns null when there is nothing usable to render.
+    /// Render a transcript (VTT) as compact plain text: one "[mm:ss] Speaker: line" per
+    /// utterance. The leading timestamp lets the distiller attribute an approximate time to
+    /// each extracted item (the raw VTT cue times are otherwise lost). Returns null when there
+    /// is nothing usable to render.
     /// </summary>
     public static string? RenderPlainText(string? vtt)
     {
@@ -110,11 +112,28 @@ public static partial class TranscriptParser
         var sb = new StringBuilder();
         foreach (var u in utterances)
         {
+            var stamp = FormatCue(u.Timestamp);
+            if (stamp is not null) sb.Append('[').Append(stamp).Append("] ");
             if (!string.IsNullOrWhiteSpace(u.Speaker)) sb.Append(u.Speaker).Append(": ");
             sb.AppendLine(u.Text);
         }
         var text = sb.ToString().Trim();
         return text.Length == 0 ? null : text;
+    }
+
+    /// <summary>
+    /// Turns a raw VTT cue start ("00:12:30.000") into a compact display time ("12:30",
+    /// or "1:02:03" when the meeting runs past an hour). Returns null when absent/unparseable.
+    /// </summary>
+    public static string? FormatCue(string? cue)
+    {
+        if (string.IsNullOrWhiteSpace(cue)) return null;
+        // Drop fractional seconds: "00:12:30.000" / "00:12:30,000" -> "00:12:30".
+        var whole = cue.Split('.', ',')[0].Trim();
+        var parts = whole.Split(':');
+        if (parts.Length == 3 && int.TryParse(parts[0], out var h))
+            return h == 0 ? $"{parts[1]}:{parts[2]}" : $"{h}:{parts[1]}:{parts[2]}";
+        return parts.Length == 2 ? whole : null;
     }
 
     private static bool IsCueIdentifier(string line) =>

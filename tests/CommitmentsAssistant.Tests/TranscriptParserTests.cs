@@ -63,6 +63,25 @@ public class TranscriptParserTests
     }
 
     [Fact]
+    public void RenderPlainTextPrefixesCompactTimestamps()
+    {
+        var text = TranscriptParser.RenderPlainText(Vtt);
+
+        // Cue times are surfaced so the distiller can attribute a time to each item.
+        Assert.Contains("[00:01] Alex Example:", text);
+        Assert.Contains("[00:04] Bob Jones:", text);
+    }
+
+    [Theory]
+    [InlineData("00:12:30.000", "12:30")]
+    [InlineData("00:00:04.500", "00:04")]
+    [InlineData("01:02:03.000", "1:02:03")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void FormatCueProducesCompactTime(string? cue, string? expected) =>
+        Assert.Equal(expected, TranscriptParser.FormatCue(cue));
+
+    [Fact]
     public void EmptyOrNonVttYieldsNothing()
     {
         Assert.Empty(TranscriptParser.ParseVtt(null));
