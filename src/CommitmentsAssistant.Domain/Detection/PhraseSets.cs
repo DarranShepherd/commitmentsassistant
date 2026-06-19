@@ -63,6 +63,42 @@ public static class PhraseSets
         "run failed", "workflow run", "merge request", "pull request #"
     };
 
+    /// <summary>
+    /// Sender tokens that identify spam/quarantine/junk infrastructure (e.g. the Microsoft
+    /// 365 quarantine digest). Mail from these addresses is never a personal action.
+    /// </summary>
+    public static readonly string[] QuarantineSenderTokens =
+    {
+        "quarantine@", "quarantine.", "messaging.microsoft.com",
+        "protection.outlook.com", "spamprotection", "abuse@", "spam@"
+    };
+
+    /// <summary>Body/subject markers of a spam-quarantine or junk-mail digest/notification.</summary>
+    public static readonly string[] QuarantineMarkers =
+    {
+        "in quarantine", "quarantined message", "quarantine notification",
+        "messages are being held", "review these messages", "release this message",
+        "block sender", "report as junk", "identified as spam", "marked as spam",
+        "detected as spam", "your spam quarantine"
+    };
+
+    /// <summary>
+    /// Cold sales / marketing / prospecting language, written from the seller's point of view.
+    /// Only disqualifying for EXTERNAL senders the user has never corresponded with — internal
+    /// colleagues and known contacts can use the same phrases legitimately.
+    /// </summary>
+    public static readonly string[] SolicitationMarkers =
+    {
+        "book a demo", "schedule a demo", "schedule a call", "hop on a call",
+        "free trial", "free consultation", "no obligation", "special offer",
+        "limited time offer", "limited-time offer", "exclusive offer", "boost your",
+        "grow your business", "scale your team", "reduce your costs", "cut your costs",
+        "lower your costs", "save up to", "increase your revenue", "outsource your",
+        "offshore your", "offshoring", "nearshore", "we specialise in", "we specialize in",
+        "partner with us", "interested in learning more", "would you be interested in",
+        "let me know if you'd be interested", "let me know if you would be interested"
+    };
+
     public static readonly Regex DeadlinePattern = new(
         @"\b(by|before|due|deadline)\b.{0,30}\b(eod|cob|today|tomorrow|tonight|this (week|afternoon|morning)|next week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(:\d{2})?\s*(am|pm)?)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);

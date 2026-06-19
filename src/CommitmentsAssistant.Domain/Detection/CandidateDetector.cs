@@ -13,7 +13,12 @@ public sealed class CandidateDetector
     /// Evaluate one message in isolation (context-free). Conversation-level resolution
     /// is handled separately by <see cref="ConversationResolver"/>.
     /// </summary>
-    public DetectionResult Evaluate(CommunicationItem item, CurrentUser user)
+    /// <param name="trust">
+    /// Relationship signal for the sender. When null, no trust-based suppression is applied
+    /// (the sender is treated as trusted). Supply it from <see cref="SenderTrustEvaluator"/>
+    /// to demote unsolicited outreach from strangers.
+    /// </param>
+    public DetectionResult Evaluate(CommunicationItem item, CurrentUser user, SenderTrust? trust = null)
     {
         var body = item.PlainTextBody ?? string.Empty;
         var subject = item.Subject ?? string.Empty;
@@ -38,11 +43,28 @@ public sealed class CandidateDetector
         if (PhraseSets.ContainsAny(combined, PhraseSets.BuildMarkers))
             negatives.Add("build/automation notification");
 
-        var hardNegative =
+        // ---- Spam class: suppressed unconditionally (no "directly addressed" escape) ----
+        // Spam/quarantine digests and cold sales pitches frequently carry the user's name and
+        // request/urgency language, so the soft-negative escape below would let them through.
+        var quarantine =
+            PhraseSets.ContainsAny(combined, PhraseSets.QuarantineMarkers) ||
+            PhraseSets.ContainsAny(item.Sender.Identifier ?? string.Empty, PhraseSets.QuarantineSenderTokens);
+        if (quarantine) negatives.Add("spam/quarantine notification");
+
+        var senderTrust = trust ?? SenderTrust.Trusted;
+        var stranger = senderTrust.IsStranger && !item.SentByCurrentUser;
+        if (stranger) negatives.Add("external sender, not a known correspondent");
+
+        var solicitation = stranger && PhraseSets.ContainsAny(combined, PhraseSets.SolicitationMarkers);
+        if (solicitation) negatives.Add("unsolicited sales/marketing outreach");
+
+        var softNegative =
             negatives.Contains("automated sender") ||
             negatives.Contains("calendar response") ||
             negatives.Contains("newsletter") ||
             negatives.Contains("build/automation notification");
+
+        var spamClass = quarantine || solicitation;
 
         // ---- Positives ----
         var mentions = item.MentionsCurrentUser;
@@ -78,7 +100,12 @@ public sealed class CandidateDetector
 
         // ---- Decision (favour recall) ----
         bool isCandidate;
-        if (hardNegative)
+        if (spamClass)
+        {
+            // Spam/quarantine/cold-outreach is never a personal action — suppress outright.
+            isCandidate = false;
+        }
+        else if (softNegative)
         {
             // Even automated traffic can rarely be a genuine assigned action, but the
             // spec treats these as negatives — suppress unless explicitly mentioned with
@@ -90,6 +117,13 @@ public sealed class CandidateDetector
         {
             isCandidate = positives.Count > 0;
         }
+
+        // Surface the trust signal to the model for surviving candidates only — added after the
+        // decision so it never itself promotes a stranger's message to a candidate. A genuine
+        // first-contact request stays in, but the classifier is told to treat unsolicited
+        // outreach from such a sender as Informational.
+        if (isCandidate && stranger)
+            positives.Add("sender is external and not a known correspondent — treat any unsolicited sales/marketing outreach as Informational");
 
         return new DetectionResult
         {

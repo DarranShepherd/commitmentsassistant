@@ -1,5 +1,6 @@
 using CommitmentsAssistant.Domain;
 using CommitmentsAssistant.Domain.Detection;
+using CommitmentsAssistant.Domain.Models;
 using Xunit;
 
 namespace CommitmentsAssistant.Tests;
@@ -96,5 +97,58 @@ public class CandidateDetectorTests
         var result = _detector.Evaluate(msg, TestData.Alex);
         Assert.True(result.IsCandidate);
         Assert.Contains("direct mention of current user", result.PositiveIndicators);
+    }
+
+    private static readonly SenderTrust Stranger = new(IsInternalDomain: false, IsKnownCorrespondent: false);
+    private static readonly SenderTrust Known = new(IsInternalDomain: false, IsKnownCorrespondent: true);
+
+    [Fact]
+    public void IgnoresQuarantineDigestEvenWhenAddressedToUser()
+    {
+        // Carries the user's name and request language — would escape the soft-negative path,
+        // so it must be suppressed as spam-class regardless.
+        var msg = TestData.Message(
+            "Alex, you have 3 new messages in quarantine. Review these messages to release this message or block sender.",
+            sender: new Participant("quarantine@messaging.microsoft.com", "Microsoft"),
+            subject: "You have new quarantined messages", mentionsUser: true);
+        var result = _detector.Evaluate(msg, TestData.Alex, Stranger);
+        Assert.False(result.IsCandidate);
+        Assert.Contains("spam/quarantine notification", result.NegativeIndicators);
+    }
+
+    [Fact]
+    public void IgnoresUnsolicitedSalesPitchFromStranger()
+    {
+        var msg = TestData.Message(
+            "Hi Alex, would you be interested in offshoring your development team to cut your costs? Happy to book a demo.",
+            sender: new Participant("sales@offshore-vendor.com", "Offshore Sales"),
+            subject: "Reduce your engineering costs");
+        var result = _detector.Evaluate(msg, TestData.Alex, Stranger);
+        Assert.False(result.IsCandidate);
+        Assert.Contains("unsolicited sales/marketing outreach", result.NegativeIndicators);
+    }
+
+    [Fact]
+    public void KeepsGenuineRequestFromStrangerButFlagsTheSender()
+    {
+        // A real first-contact request (no sales language) is kept, but the model is told the
+        // sender is an unknown external party so it can apply precision.
+        var msg = TestData.Message(
+            "Hi Alex, could you send over the signed SOW so we can get started next week?",
+            sender: new Participant("jordan@newclient.com", "Jordan Client"));
+        var result = _detector.Evaluate(msg, TestData.Alex, Stranger);
+        Assert.True(result.IsCandidate);
+        Assert.Contains(result.PositiveIndicators, p => p.Contains("external"));
+    }
+
+    [Fact]
+    public void DoesNotSuppressSalesLanguageFromKnownContact()
+    {
+        // Same "book a demo" phrasing, but from someone the user already corresponds with.
+        var msg = TestData.Message(
+            "Following up — shall we book a demo of the new module we discussed? Could you confirm a time?",
+            sender: new Participant("rep@knownpartner.com", "Known Rep"));
+        var result = _detector.Evaluate(msg, TestData.Alex, Known);
+        Assert.True(result.IsCandidate);
     }
 }

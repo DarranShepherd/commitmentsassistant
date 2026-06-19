@@ -165,10 +165,11 @@ public sealed class ProcessingPipeline : IScanPipeline
         var settlingMinutes = _config.Current.Processing.ConversationSettlingMinutes;
 
         await using var db = await _db.CreateDbContextAsync(ct);
+        var trust = await BuildSenderTrustAsync(user, db, ct);
         var count = 0;
         foreach (var item in comms)
         {
-            var detection = _detector.Evaluate(item, user);
+            var detection = _detector.Evaluate(item, user, trust.Evaluate(item));
             if (!detection.IsCandidate) continue;
 
             var sourceId = CommunicationMapping.SourceMetadataId(item);
@@ -201,6 +202,37 @@ public sealed class ProcessingPipeline : IScanPipeline
         }
         await db.SaveChangesAsync(ct);
         return count;
+    }
+
+    /// <summary>
+    /// Builds a sender-trust oracle from the user's sent history: every address the user has
+    /// emailed (a recipient of a sent message) counts as a known correspondent. Used to tell a
+    /// genuine first-contact request apart from cold/spam outreach, which is suppressed.
+    /// </summary>
+    private static async Task<SenderTrustEvaluator> BuildSenderTrustAsync(
+        CurrentUser user, AssistantDbContext db, CancellationToken ct)
+    {
+        var sentRecipients = await db.Communications
+            .Where(c => c.SentByCurrentUser)
+            .Select(c => c.RecipientsJson)
+            .ToListAsync(ct);
+
+        var known = new List<string>();
+        foreach (var json in sentRecipients)
+        {
+            if (string.IsNullOrWhiteSpace(json)) continue;
+            try
+            {
+                var pairs = System.Text.Json.JsonSerializer.Deserialize<List<string[]>>(json);
+                if (pairs is null) continue;
+                foreach (var pair in pairs)
+                    if (pair.Length >= 1 && !string.IsNullOrWhiteSpace(pair[0]))
+                        known.Add(pair[0]);
+            }
+            catch { /* ignore malformed recipient json */ }
+        }
+
+        return new SenderTrustEvaluator(user, known);
     }
 
     // ---------- 2b. Finished-meeting review (Stage 1 → candidates) ----------
@@ -331,6 +363,8 @@ public sealed class ProcessingPipeline : IScanPipeline
             .ToListAsync(ct);
         if (recent.Count == 0) return;
 
+        var trust = await BuildSenderTrustAsync(user, db, ct);
+
         var byConversation = recent
             .Select(CommunicationMapping.ToDomain)
             .GroupBy(m => m.ConversationId)
@@ -345,7 +379,7 @@ public sealed class ProcessingPipeline : IScanPipeline
             {
                 ct.ThrowIfCancellationRequested();
                 // Only inbound requests/questions directed to the user are candidates for staleness.
-                var detection = _detector.Evaluate(trigger, user);
+                var detection = _detector.Evaluate(trigger, user, trust.Evaluate(trigger));
                 if (trigger.SentByCurrentUser || !detection.IsCandidate) continue;
 
                 var sourceId = CommunicationMapping.SourceMetadataId(trigger);
