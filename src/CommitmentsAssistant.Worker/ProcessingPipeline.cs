@@ -569,6 +569,9 @@ public sealed class ProcessingPipeline : IScanPipeline
         candidate.Urgent = preservePlacement ? candidate.Urgent : r.Urgent;
         candidate.DueDate = r.DueDate;
         candidate.WaitingOn = r.WaitingOn;
+        // Owner is informational (not placement), so always reflect the latest classification —
+        // even when placement is preserved on resolve, ownership may have transferred.
+        candidate.Owner = r.Owner;
         candidate.Resolved = r.Resolved;
         candidate.ActionableForUser = r.IsActionableForCurrentUser(user);
         candidate.Confidence = preservePlacement ? candidate.Confidence : r.Confidence;

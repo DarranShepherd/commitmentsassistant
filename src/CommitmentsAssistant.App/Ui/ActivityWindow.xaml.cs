@@ -85,7 +85,7 @@ public partial class ActivityWindow : Window
     public sealed record CandidateRow(
         Guid Id, DateTimeOffset DetectedAt, string Title, Destination Destination,
         double Confidence, CandidateStatus Status, string? SourceUrl, string? FilePath,
-        string? Why)
+        string? Why, string? Owner)
     {
         public string ConfidencePercent => $"{Confidence * 100:F0}%";
     }
@@ -106,6 +106,10 @@ public partial class ActivityWindow : Window
         IQueryable<CandidateRecord> query = db.Candidates;
         if (hidden.Count > 0)
             query = query.Where(c => !hidden.Contains(c.Status));
+        // Hide items the classifier judged are owned by someone else (e.g. WaitingOnOther),
+        // but keep not-yet-classified candidates — their ownership is simply undecided.
+        if (ShowOwnedByOthersCheck.IsChecked != true)
+            query = query.Where(c => c.ActionableForUser || c.ClassifiedAt == null);
 
         var rows = await query
             .OrderByDescending(c => c.DetectedAt)
@@ -113,11 +117,16 @@ public partial class ActivityWindow : Window
             .Select(c => new CandidateRow(
                 c.Id, c.DetectedAt, c.Title ?? c.PreviewSummary ?? "(unclassified)", c.Destination,
                 c.Confidence, c.Status, c.SourceUrl, null,
-                c.DecisionSummary ?? c.Evidence))
+                c.DecisionSummary ?? c.Evidence,
+                // Show the owner only for items the user doesn't own — for their own items it
+                // would just repeat their name. Fall back to WaitingOn for rows predating Owner.
+                !c.ActionableForUser ? (c.Owner ?? c.WaitingOn) : null))
             .ToListAsync();
         CandidateList.ItemsSource = rows;
 
-        var hiddenCount = hidden.Count == 0 ? 0 : await db.Candidates.CountAsync(c => hidden.Contains(c.Status));
+        // Count everything excluded by the active filters (status and/or ownership), so the
+        // tally stays correct as more filters are added.
+        var hiddenCount = await db.Candidates.CountAsync() - await query.CountAsync();
         CandidateCountText.Text = hiddenCount > 0 ? $"{rows.Count} shown · {hiddenCount} hidden" : $"{rows.Count} shown";
 
         // Keep the user's current selection across auto-refreshes so mid-triage isn't disrupted.

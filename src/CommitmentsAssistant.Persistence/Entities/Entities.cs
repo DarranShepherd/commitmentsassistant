@@ -94,6 +94,12 @@ public sealed class CandidateRecord
     public bool Urgent { get; set; }
     public DateOnly? DueDate { get; set; }
     [MaxLength(256)] public string? WaitingOn { get; set; }
+    /// <summary>
+    /// Who the classifier judged owns this action. For items the current user does not own
+    /// (e.g. WaitingOnOther) this is the other person's name; surfaced in the candidates view
+    /// so items "owned by someone else" can be shown or filtered out.
+    /// </summary>
+    [MaxLength(256)] public string? Owner { get; set; }
     public bool Resolved { get; set; }
     /// <summary>True when the classifier judged the current user owns this action.</summary>
     public bool ActionableForUser { get; set; }

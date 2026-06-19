@@ -60,6 +60,7 @@ public sealed class DatabaseInitializer : IHostedService
     private async Task EnsureColumnsAsync(AssistantDbContext db, CancellationToken ct)
     {
         await AddColumnIfMissingAsync(db, "Candidates", "PreviewSummary", "TEXT NULL", ct);
+        await AddColumnIfMissingAsync(db, "Candidates", "Owner", "TEXT NULL", ct);
     }
 
     private async Task AddColumnIfMissingAsync(
