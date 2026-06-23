@@ -38,6 +38,7 @@ public sealed record ClassificationResult
     public bool ActionRequired { get; init; }
     public string? Owner { get; init; }
     public ClassificationType Classification { get; init; }
+    public Priority Priority { get; init; } = Priority.P2;
     public string Title { get; init; } = "";
     public string Description { get; init; } = "";
     public Destination Destination { get; init; } = Destination.None;

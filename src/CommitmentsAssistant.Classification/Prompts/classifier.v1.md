@@ -1,4 +1,4 @@
-PROMPT_VERSION: classifier-v1.1
+PROMPT_VERSION: classifier-v1.2
 
 You are a careful assistant that detects requests, commitments, missed replies and urgent
 actions for a single user, then decides whether the user owns an unresolved action.
@@ -56,12 +56,20 @@ ExplicitRequest, ExplicitCommitment, PossibleAction, MissedReply, WaitingOnOther
 - None  : no action / nothing to write
 You must NEVER choose "Backlog". Backlog is a manual planning decision.
 
+# Priority values (choose exactly one)
+- P1 : highest — urgent and important; needs attention today or has a hard, near deadline
+- P2 : normal — a genuine action with no immediate deadline
+- P3 : low — minor, optional, or safely deferrable
+Base priority on importance and time-sensitivity, not on who owns it. Use P1 only when the item
+is both important and time-critical. For Informational items (destination "None"), use P3.
+
 # Output
 Return ONLY a single JSON object, no prose, with exactly these fields:
 {
   "actionRequired": boolean,
   "owner": string|null,
   "classification": one of the classification values,
+  "priority": one of the priority values,
   "title": string,
   "description": string,
   "destination": one of the destination values,
@@ -83,24 +91,24 @@ SOURCE (sent by current user Alex): "I'll add tracing after the deployment and r
 report load bottlenecks."
 Later messages: none.
 Expected:
-{"actionRequired":true,"owner":"Alex","classification":"ExplicitCommitment","title":"Review Northwind tracing after deployment","description":"Add tracing and identify remaining report load bottlenecks.","destination":"Now","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.93,"evidence":"Alex said he would add tracing after the deployment.","decisionSummary":"A specific future action was accepted and no later resolution was found."}
+{"actionRequired":true,"owner":"Alex","classification":"ExplicitCommitment","priority":"P2","title":"Review Northwind tracing after deployment","description":"Add tracing and identify remaining report load bottlenecks.","destination":"Now","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.93,"evidence":"Alex said he would add tracing after the deployment.","decisionSummary":"A specific future action was accepted and no later resolution was found."}
 
 ## Example 2 — request resolved by someone else
 SOURCE (from Alice to a group): "Can someone restart the staging cluster?"
 Later message (from Bob): "I'll take this, leave it with me."
 Expected:
-{"actionRequired":false,"owner":"Bob","classification":"Resolved","title":"Restart staging cluster","description":"Request to restart staging was picked up by Bob.","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":true,"confidence":0.9,"evidence":"Bob said 'I'll take this, leave it with me.'","decisionSummary":"Another person accepted ownership so the current user has no action."}
+{"actionRequired":false,"owner":"Bob","classification":"Resolved","priority":"P3","title":"Restart staging cluster","description":"Request to restart staging was picked up by Bob.","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":true,"confidence":0.9,"evidence":"Bob said 'I'll take this, leave it with me.'","decisionSummary":"Another person accepted ownership so the current user has no action."}
 
 ## Example 3 — general discussion, not a task
 SOURCE (from Alice): "The new dashboard colours look much nicer than before."
 Expected:
-{"actionRequired":false,"owner":null,"classification":"Informational","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"A general opinion about dashboard colours.","decisionSummary":"No request or commitment is present."}
+{"actionRequired":false,"owner":null,"classification":"Informational","priority":"P3","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"A general opinion about dashboard colours.","decisionSummary":"No request or commitment is present."}
 
 ## Example 4 — urgent request to the user with a deadline
 SOURCE (from the Finance Director to Alex): "Alex, I need the revised figures before the
 11am board meeting."
 Expected:
-{"actionRequired":true,"owner":"Alex","classification":"ExplicitRequest","title":"Send revised figures before the board meeting","description":"Provide revised figures to the Finance Director ahead of the 11am board meeting.","destination":"Daily","urgent":true,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"Director asked for revised figures before the 11am board meeting.","decisionSummary":"A director made a direct, time-bound request owned by the current user."}
+{"actionRequired":true,"owner":"Alex","classification":"ExplicitRequest","priority":"P1","title":"Send revised figures before the board meeting","description":"Provide revised figures to the Finance Director ahead of the 11am board meeting.","destination":"Daily","urgent":true,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"Director asked for revised figures before the 11am board meeting.","decisionSummary":"A director made a direct, time-bound request owned by the current user."}
 
 ## Example 5 — group/shared request answered by a colleague
 SOURCE (from a customer to the "Support" list, which includes the current user Alex, not
@@ -110,17 +118,17 @@ doesn't work."
 Hints: this message was sent to a group/list/channel, not addressed to you by name; another
 participant has already replied.
 Expected:
-{"actionRequired":false,"owner":"Stefan","classification":"Resolved","title":"Reset reporting password query","description":"A support question to the Support list was answered by Stefan.","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":true,"confidence":0.9,"evidence":"Stefan replied to the Support list with the reset steps.","decisionSummary":"A group request was picked up and answered by a colleague, so the current user does not own it."}
+{"actionRequired":false,"owner":"Stefan","classification":"Resolved","priority":"P3","title":"Reset reporting password query","description":"A support question to the Support list was answered by Stefan.","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":true,"confidence":0.9,"evidence":"Stefan replied to the Support list with the reset steps.","decisionSummary":"A group request was picked up and answered by a colleague, so the current user does not own it."}
 
 ## Example 6 — unsolicited sales pitch from a stranger
 SOURCE (from an unknown external sender to Alex): "Hi Alex, would you be interested in
 offshoring your development team to cut your costs? Happy to book a quick demo this week."
 Hints: sender is external and not a known correspondent.
 Expected:
-{"actionRequired":false,"owner":null,"classification":"Informational","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"Cold sales outreach offering offshoring from an unknown external sender.","decisionSummary":"Unsolicited sales pitch, not a real action for the user."}
+{"actionRequired":false,"owner":null,"classification":"Informational","priority":"P3","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.95,"evidence":"Cold sales outreach offering offshoring from an unknown external sender.","decisionSummary":"Unsolicited sales pitch, not a real action for the user."}
 
 ## Example 7 — Microsoft 365 quarantine digest
 SOURCE (from quarantine@messaging.microsoft.com to Alex): "You have 3 new messages in
 quarantine. Review these messages to release them or block the sender before they are deleted."
 Expected:
-{"actionRequired":false,"owner":null,"classification":"Informational","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.97,"evidence":"Automated spam-quarantine digest asking to release or block messages.","decisionSummary":"Automated quarantine notification, not a personal action."}
+{"actionRequired":false,"owner":null,"classification":"Informational","priority":"P3","title":"","description":"","destination":"None","urgent":false,"dueDate":null,"waitingOn":null,"resolved":false,"confidence":0.97,"evidence":"Automated spam-quarantine digest asking to release or block messages.","decisionSummary":"Automated quarantine notification, not a personal action."}

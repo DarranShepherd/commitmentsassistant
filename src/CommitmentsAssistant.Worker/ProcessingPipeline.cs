@@ -597,6 +597,9 @@ public sealed class ProcessingPipeline : IScanPipeline
         var preservePlacement = r.Resolved && candidate.WrittenAt != null;
 
         candidate.Classification = r.Classification;
+        // The classifier suggests a priority, but a user's hand-set priority wins and survives
+        // re-classification.
+        if (!candidate.PriorityOverridden) candidate.Priority = r.Priority;
         candidate.Title = string.IsNullOrWhiteSpace(r.Title) ? candidate.Title ?? "(no title)" : r.Title;
         candidate.Description = r.Description;
         candidate.Destination = preservePlacement ? candidate.Destination : r.Destination;
@@ -821,6 +824,7 @@ public sealed class ProcessingPipeline : IScanPipeline
             ? (user.NameTokens.FirstOrDefault() ?? user.DisplayName)
             : (c.WaitingOn ?? "another person"),
         Classification = c.Classification ?? ClassificationType.PossibleAction,
+        Priority = c.Priority ?? Priority.P2,
         Title = c.Title ?? "",
         Description = c.Description ?? "",
         Destination = c.Destination,

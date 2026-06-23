@@ -50,22 +50,26 @@
                                   VerticalAlignment="Center" Margin="12,0,0,0" Checked="OnFilterChanged" Unchecked="OnFilterChanged"/>
                         <TextBlock x:Name="CandidateCountText" Margin="20,0,0,0" VerticalAlignment="Center" Foreground="#666"/>
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                    <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                         <Button Content="Dismiss" Width="90" Click="OnDismiss"/>
                         <Button Content="Mark done" Width="90" Margin="6,0,0,0" Click="OnMarkDone"/>
                         <Button Content="Already covered" Width="120" Margin="6,0,0,0" Click="OnAlreadyCovered"/>
                         <Button Content="→ Daily" Width="80" Margin="6,0,0,0" Click="OnMoveDaily"/>
                         <Button Content="→ Now" Width="80" Margin="6,0,0,0" Click="OnMoveNow"/>
                         <Button Content="→ Soon" Width="80" Margin="6,0,0,0" Click="OnMoveSoon"/>
+                        <Button Content="P1" Width="40" Margin="6,0,0,0" Click="OnSetP1"/>
+                        <Button Content="P2" Width="40" Margin="6,0,0,0" Click="OnSetP2"/>
+                        <Button Content="P3" Width="40" Margin="6,0,0,0" Click="OnSetP3"/>
                         <Button Content="Open source" Width="100" Margin="6,0,0,0" Click="OnOpenSource"/>
                         <Button Content="Open note" Width="90" Margin="6,0,0,0" Click="OnOpenNote"/>
-                    </StackPanel>
+                    </WrapPanel>
                     <ListView x:Name="CandidateList">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="Detected" Width="140"
                                     DisplayMemberBinding="{Binding DetectedAt, StringFormat='{}{0:MM-dd HH:mm}'}"/>
-                                <GridViewColumn Header="Title" Width="320" DisplayMemberBinding="{Binding Title}"/>
+                                <GridViewColumn Header="Title" Width="300" DisplayMemberBinding="{Binding Title}"/>
+                                <GridViewColumn Header="Pri" Width="50" DisplayMemberBinding="{Binding Priority}"/>
                                 <GridViewColumn Header="Dest" Width="70" DisplayMemberBinding="{Binding Destination}"/>
                                 <GridViewColumn Header="Owner" Width="110" DisplayMemberBinding="{Binding Owner}"/>
                                 <GridViewColumn Header="Conf" Width="60" DisplayMemberBinding="{Binding ConfidencePercent}"/>

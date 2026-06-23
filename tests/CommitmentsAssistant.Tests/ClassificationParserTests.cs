@@ -11,6 +11,7 @@ public class ClassificationParserTests
       "actionRequired": true,
       "owner": "Alex",
       "classification": "ExplicitCommitment",
+      "priority": "P1",
       "title": "Review Northwind tracing after deployment",
       "description": "Review tracing and identify remaining report load bottlenecks.",
       "destination": "Now",
@@ -33,6 +34,25 @@ public class ClassificationParserTests
         Assert.Equal(Destination.Now, r.Destination);
         Assert.Equal(0.93, r.Confidence, 3);
         Assert.Equal("Alex", r.Owner);
+        Assert.Equal(Priority.P1, r.Priority);
+    }
+
+    [Fact]
+    public void DefaultsPriorityToP2WhenMissing()
+    {
+        var json = Valid.Replace("\"priority\": \"P1\",", "");
+        var r = ClassificationParser.Parse(json);
+        Assert.True(r.IsValid);
+        Assert.Equal(Priority.P2, r.Priority);
+    }
+
+    [Fact]
+    public void DefaultsPriorityToP2WhenUnrecognised()
+    {
+        var json = Valid.Replace("\"P1\"", "\"P9\"");
+        var r = ClassificationParser.Parse(json);
+        Assert.True(r.IsValid);
+        Assert.Equal(Priority.P2, r.Priority);
     }
 
     [Fact]

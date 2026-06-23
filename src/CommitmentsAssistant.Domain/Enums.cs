@@ -40,6 +40,17 @@ public enum Destination
     None
 }
 
+/// <summary>
+/// Action priority. P1 is the highest. Suggested by the classifier and overridable in the UI.
+/// Values are ordered so the lowest integer is the most important.
+/// </summary>
+public enum Priority
+{
+    P1,
+    P2,
+    P3
+}
+
 public enum CandidateStatus
 {
     /// <summary>Detected deterministically, awaiting settling/classification.</summary>
@@ -89,7 +100,10 @@ public enum UserDecisionKind
     MarkAlreadyCovered,
     MoveToDaily,
     MoveToNow,
-    MoveToSoon
+    MoveToSoon,
+    SetPriorityP1,
+    SetPriorityP2,
+    SetPriorityP3
 }
 
 /// <summary>Visual state surfaced by the tray icon.</summary>

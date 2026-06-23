@@ -12,11 +12,12 @@ public static class ClassificationSchema
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["actionRequired","owner","classification","title","description","destination","urgent","dueDate","waitingOn","resolved","confidence","evidence","decisionSummary"],
+      "required": ["actionRequired","owner","classification","priority","title","description","destination","urgent","dueDate","waitingOn","resolved","confidence","evidence","decisionSummary"],
       "properties": {
         "actionRequired": { "type": "boolean" },
         "owner": { "type": "string" },
         "classification": { "type": "string", "enum": ["ExplicitRequest","ExplicitCommitment","PossibleAction","MissedReply","WaitingOnOther","Resolved","Informational"] },
+        "priority": { "type": "string", "enum": ["P1","P2","P3"] },
         "title": { "type": "string" },
         "description": { "type": "string" },
         "destination": { "type": "string", "enum": ["Daily","Now","Soon","Inbox","None"] },

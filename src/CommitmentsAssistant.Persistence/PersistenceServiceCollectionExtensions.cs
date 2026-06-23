@@ -61,6 +61,8 @@ public sealed class DatabaseInitializer : IHostedService
     {
         await AddColumnIfMissingAsync(db, "Candidates", "PreviewSummary", "TEXT NULL", ct);
         await AddColumnIfMissingAsync(db, "Candidates", "Owner", "TEXT NULL", ct);
+        await AddColumnIfMissingAsync(db, "Candidates", "Priority", "INTEGER NULL", ct);
+        await AddColumnIfMissingAsync(db, "Candidates", "PriorityOverridden", "INTEGER NOT NULL DEFAULT 0", ct);
     }
 
     private async Task AddColumnIfMissingAsync(

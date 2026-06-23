@@ -37,6 +37,11 @@ public static class ClassificationParser
         if (!Enum.TryParse<Destination>(destinationStr, ignoreCase: true, out var destination))
             return ClassificationResult.Invalid($"Unknown destination '{destinationStr}'");
 
+        // Priority is non-critical: an unrecognised value defaults to P2 rather than failing
+        // the whole classification. (Enum.TryParse would leave P1 on failure — avoid that.)
+        var priority = Enum.TryParse<Priority>(GetString(root, "priority"), ignoreCase: true, out var pri)
+            ? pri : Priority.P2;
+
         var confidence = GetDouble(root, "confidence");
         if (double.IsNaN(confidence) || confidence < 0 || confidence > 1)
             return ClassificationResult.Invalid($"Confidence out of range: {confidence}");
@@ -51,6 +56,7 @@ public static class ClassificationParser
             ActionRequired = GetBool(root, "actionRequired"),
             Owner = NullIfEmpty(GetString(root, "owner")),
             Classification = classification,
+            Priority = priority,
             Title = Trim(GetString(root, "title"), 500),
             Description = Trim(GetString(root, "description"), 2000),
             Destination = destination,

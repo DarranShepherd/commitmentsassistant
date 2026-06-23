@@ -83,7 +83,7 @@ public partial class ActivityWindow : Window
     });
 
     public sealed record CandidateRow(
-        Guid Id, DateTimeOffset DetectedAt, string Title, Destination Destination,
+        Guid Id, DateTimeOffset DetectedAt, string Title, Priority? Priority, Destination Destination,
         double Confidence, CandidateStatus Status, string? SourceUrl, string? FilePath,
         string? Why, string? Owner)
     {
@@ -111,11 +111,15 @@ public partial class ActivityWindow : Window
         if (ShowOwnedByOthersCheck.IsChecked != true)
             query = query.Where(c => c.ActionableForUser || c.ClassifiedAt == null);
 
+        // Sort by priority descending (P1 highest first), then date ascending. Unclassified rows
+        // have no priority yet, so they sort last.
         var rows = await query
-            .OrderByDescending(c => c.DetectedAt)
+            .OrderBy(c => c.Priority == null)
+            .ThenBy(c => c.Priority)
+            .ThenBy(c => c.DetectedAt)
             .Take(300)
             .Select(c => new CandidateRow(
-                c.Id, c.DetectedAt, c.Title ?? c.PreviewSummary ?? "(unclassified)", c.Destination,
+                c.Id, c.DetectedAt, c.Title ?? c.PreviewSummary ?? "(unclassified)", c.Priority, c.Destination,
                 c.Confidence, c.Status, c.SourceUrl, null,
                 c.DecisionSummary ?? c.Evidence,
                 // Show the owner only for items the user doesn't own — for their own items it
@@ -164,9 +168,18 @@ public partial class ActivityWindow : Window
     private async void OnMoveSoon(object sender, RoutedEventArgs e) =>
         await ApplyDecisionAsync(UserDecisionKind.MoveToSoon, null, destination: Destination.Soon);
 
+    private async void OnSetP1(object sender, RoutedEventArgs e) =>
+        await ApplyDecisionAsync(UserDecisionKind.SetPriorityP1, null, priority: Priority.P1);
+
+    private async void OnSetP2(object sender, RoutedEventArgs e) =>
+        await ApplyDecisionAsync(UserDecisionKind.SetPriorityP2, null, priority: Priority.P2);
+
+    private async void OnSetP3(object sender, RoutedEventArgs e) =>
+        await ApplyDecisionAsync(UserDecisionKind.SetPriorityP3, null, priority: Priority.P3);
+
     private async Task ApplyDecisionAsync(
         UserDecisionKind kind, CandidateStatus? newStatus,
-        Destination? destination = null, bool markDismissed = false)
+        Destination? destination = null, Priority? priority = null, bool markDismissed = false)
     {
         var row = Selected;
         if (row is null) return;
@@ -185,6 +198,12 @@ public partial class ActivityWindow : Window
 
         if (newStatus.HasValue) candidate.Status = newStatus.Value;
         if (destination.HasValue) candidate.Destination = destination.Value;
+        if (priority.HasValue)
+        {
+            candidate.Priority = priority.Value;
+            // Pin the user's choice so the next re-classification doesn't overwrite it.
+            candidate.PriorityOverridden = true;
+        }
         if (markDismissed) candidate.Dismissed = true;
 
         await db.SaveChangesAsync();

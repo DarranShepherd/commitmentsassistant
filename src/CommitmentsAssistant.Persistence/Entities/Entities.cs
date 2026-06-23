@@ -88,6 +88,13 @@ public sealed class CandidateRecord
 
     // Classification (latest).
     public ClassificationType? Classification { get; set; }
+    /// <summary>
+    /// Priority suggested by the classifier (P1 highest). Null until classified. Once the user
+    /// sets it by hand, <see cref="PriorityOverridden"/> stops re-classification overwriting it.
+    /// </summary>
+    public Priority? Priority { get; set; }
+    /// <summary>True when the user has set the priority by hand; suppresses classifier overwrite.</summary>
+    public bool PriorityOverridden { get; set; }
     [MaxLength(512)] public string? Title { get; set; }
     public string? Description { get; set; }
     public Destination Destination { get; set; } = Destination.None;
