@@ -64,6 +64,34 @@
                         <Button Content="Open note" Width="90" Margin="6,0,0,0" Click="OnOpenNote"/>
                     </WrapPanel>
                     <ListView x:Name="CandidateList">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <!-- Right-clicking a row doesn't select it by default; do so before the menu opens
+                                     so the shared Click handlers act on the right-clicked candidate. -->
+                                <EventSetter Event="PreviewMouseRightButtonDown" Handler="OnCandidateRightClick"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Dismiss" Click="OnDismiss"/>
+                                <MenuItem Header="Mark done" Click="OnMarkDone"/>
+                                <MenuItem Header="Already covered" Click="OnAlreadyCovered"/>
+                                <Separator/>
+                                <MenuItem Header="Move to">
+                                    <MenuItem Header="Daily" Click="OnMoveDaily"/>
+                                    <MenuItem Header="Now" Click="OnMoveNow"/>
+                                    <MenuItem Header="Soon" Click="OnMoveSoon"/>
+                                </MenuItem>
+                                <MenuItem Header="Priority">
+                                    <MenuItem Header="P1" Click="OnSetP1"/>
+                                    <MenuItem Header="P2" Click="OnSetP2"/>
+                                    <MenuItem Header="P3" Click="OnSetP3"/>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="Open source" Click="OnOpenSource"/>
+                                <MenuItem Header="Open note" Click="OnOpenNote"/>
+                            </ContextMenu>
+                        </ListView.ContextMenu>
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="Detected" Width="140"

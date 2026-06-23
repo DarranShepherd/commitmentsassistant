@@ -150,6 +150,14 @@ public partial class ActivityWindow : Window
 
     private CandidateRow? Selected => CandidateList.SelectedItem as CandidateRow;
 
+    // Select the row under the cursor so the context-menu actions (which act on the selection)
+    // target the right-clicked candidate rather than whatever was previously selected.
+    private void OnCandidateRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is System.Windows.Controls.ListViewItem item)
+            item.IsSelected = true;
+    }
+
     private async void OnDismiss(object sender, RoutedEventArgs e) =>
         await ApplyDecisionAsync(UserDecisionKind.Dismiss, CandidateStatus.Dismissed, markDismissed: true);
 
